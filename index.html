@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle da Pelada</title>
+  <!-- Criado por Magno Vital Freires © 2026 -->
+  <meta name="theme-color" content="#0a0a0a" />
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0a0a0a;
+      color: #f5e6a8;
+    }
+    .screen {
+      display: none;
+      min-height: 100vh;
+      padding: 18px;
+      background: linear-gradient(180deg, #0a0a0a 0%, #121212 100%);
+    }
+    .active { display: block; }
+    h1, h2, h3 { margin: 0 0 12px; color: #d4af37; }
+    .subtitle, .muted { color: #d8c98b; font-size: 14px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card {
+      background: #171717;
+      border: 1px solid #7a5c16;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    button {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      margin: 6px 0;
+      font-weight: 700;
+      background: linear-gradient(180deg, #d4af37 0%, #b68c20 100%);
+      color: #0a0a0a;
+      cursor: pointer;
+    }
+    .secondary {
+      background: #2a2a2a;
+      color: #f5e6a8;
+      border: 1px solid #7a5c16;
+    }
+    .danger {
+      background: #8b1e1e;
+      color: #fff5d6;
+    }
+    .small {
+      padding: 10px;
+      font-size: 13px;
+    }
+    input, select, textarea {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid #7a5c16;
+      background: #101010;
+      color: #f5e6a8;
+      padding: 12px;
+      margin: 6px 0;
+      font-size: 14px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .row > * { flex: 1; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+    .mensal {
+      background: #5d4710;
+      color: #f8e7a6;
+    }
+    .diaria {
+      background: #2f2b1a;
+      color: #f8e7a6;
+    }
+    .hidden { display: none; }
+    .stat {
+      font-size: 22px;
+      font-weight: 800;
+      color: #f5e6a8;
+    }
+    label { display: block; margin: 6px 0; }
+    .team-card {
+      background: #141414;
+      border: 1px solid #b68c20;
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .splash {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #2b2107 0%, #0a0a0a 50%, #000 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      z-index: 9999;
+      transition: opacity .45s ease;
+    }
+    .splash.hide { opacity: 0; pointer-events: none; }
+    .logo-circle {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 3px solid #d4af37;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      box-shadow: 0 0 30px rgba(212,175,55,.25);
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      color: #caa943;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="splash" class="splash">
+    <div class="logo-circle">⚽</div>
+    <h1 style="margin-bottom:6px">Controle da Pelada</h1>
+    <div class="subtitle">Preto e dourado • versão mobile</div>
+  </div>
+
+  <div id="login" class="screen active">
+    <h1>⚽ Controle da Pelada</h1>
+    <div class="subtitle">Login com administrador e usuários comuns</div>
+    <div class="card">
+      <input id="email" type="email" placeholder="Email" />
+      <input id="senha" type="password" placeholder="Senha" />
+      <button onclick="login()">Entrar</button>
+      <button class="secondary" onclick="registrar()">Criar conta</button>
+    </div>
+    <div class="card">
+      <div class="muted">Para definir um administrador, adicione na coleção <b>usuarios</b>:</div>
+      <div class="muted">email: email do usuário</div>
+      <div class="muted">role: admin</div>
+    </div>
+  </div>
+
+  <div id="home" class="screen">
+    <div class="card" style="padding:10px 14px">
+      <div class="section-title">Acesso rápido</div>
+      <div class="row">
+        <button class="secondary small" onclick="abrirMinhaPresenca()">🙋 Minha presença</button>
+        <button class="secondary small" onclick="abrirTutorialAPK()">📱 Gerar APK</button>
+      </div>
+    </div>
+
+    <div class="topbar">
+      <div>
+        <h2>⚽ Controle da Pelada</h2>
+        <div class="muted" id="userInfo">Carregando usuário...</div>
+      </div>
+      <button class="danger small" style="max-width:110px" onclick="logout()">Sair</button>
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="muted">Jogadores</div><div class="stat" id="statJogadores">0</div></div>
+      <div class="card"><div class="muted">Mensalistas</div><div class="stat" id="statMensais">0</div></div>
+      <div class="card"><div class="muted">Presentes hoje</div><div class="stat" id="statHoje">0</div></div>
+      <div class="card admin-only"><div class="muted">Arrecadado do mês</div><div class="stat" id="statArrecadado">R$ 0,00</div></div>
+    </div>
+
+    <button onclick="show('cadastro')">➕ Cadastrar jogador</button>
+    <button onclick="abrirListaJogadores()">📋 Jogadores</button>
+    <button onclick="abrirPresenca()">✅ Presença</button>
+    <button onclick="abrirSorteio()">🎲 Sorteio de times</button>
+    <button onclick="abrirFinanceiro()">💰 Financeiro</button>
+    <button onclick="abrirGastos()">🧾 Gastos do time</button>
+    <button onclick="abrirRanking()">🏆 Ranking</button>
+  </div>
+
+  <div id="cadastro" class="screen">
+    <h2>Cadastro de jogador</h2>
+    <div class="card">
+      <input id="nome" placeholder="Nome" />
+      <input id="apelido" placeholder="Apelido" />
+      <select id="tipo" onchange="toggleMensal()">
+        <option value="Diária">Diária</option>
+        <option value="Mensal">Mensal</option>
+      </select>
+      <div id="mensalBox" class="hidden">
+        <select id="camisa">
+          <option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XG</option><option>XXG</option><option>XXXG</option>
+        </select>
+        <select id="short">
+          <option>PP</option><option>P</option><option>M</option><option>G</option><option>GG</option><option>XG</option><option>XXG</option><option>XXXG</option>
+        </select>
+        <input id="numero" type="number" placeholder="Número da camisa" />
+      </div>
+      <button onclick="salvarJogador()">Salvar jogador</button>
+      <button class="secondary" onclick="show('home')">Voltar</button>
+    </div>
+  </div>
+
+  <div id="lista" class="screen">
+    <h2>Jogadores</h2>
+    <div class="card">
+      <input id="buscaJogador" placeholder="Buscar por nome ou apelido" oninput="renderJogadoresFiltrados()" />
+    </div>
+    <div id="listaJogadores"></div>
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="presenca" class="screen">
+    <h2>Presença do dia</h2>
+    <div class="card">
+      <input id="dataPresenca" type="date" />
+      <div class="muted">Depois que a presença individual for salva, somente o administrador pode alterar aquele registro.</div>
+    </div>
+    <div id="presencaLista"></div>
+    <button onclick="salvarPresenca()">Salvar presença</button>
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="minhaPresenca" class="screen">
+    <h2>Minha presença</h2>
+    <div class="card">
+      <input id="dataMinhaPresenca" type="date" />
+      <select id="meuJogador"></select>
+      <label><input type="checkbox" id="estareiPresente" /> Vou jogar nessa data</label>
+      <div class="muted">O jogador confirma a própria presença. Depois de salvo, só o administrador consegue alterar esse registro.</div>
+      <button onclick="salvarMinhaPresenca()">Confirmar minha presença</button>
+    </div>
+    <div id="statusMinhaPresenca"></div>
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="sorteio" class="screen">
+    <h2>Sorteio de times</h2>
+    <div class="card">
+      <input id="qtdTimes" type="number" min="2" value="2" placeholder="Quantidade de times" />
+      <div class="muted">Selecione os jogadores que vão participar e depois sorteie.</div>
+    </div>
+    <div id="sorteioJogadores"></div>
+    <button onclick="sortearTimes()">Sortear times</button>
+    <div id="resultadoSorteio"></div>
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="financeiro" class="screen">
+    <h2>Financeiro</h2>
+    <div class="card row">
+      <select id="mes">
+        <option>Janeiro</option><option>Fevereiro</option><option>Março</option><option>Abril</option><option>Maio</option><option>Junho</option>
+        <option>Julho</option><option>Agosto</option><option>Setembro</option><option>Outubro</option><option>Novembro</option><option>Dezembro</option>
+      </select>
+      <select id="ano"></select>
+    </div>
+
+    <div class="card admin-only">
+      <input id="valorDiaria" type="number" step="0.01" placeholder="Valor da diária" />
+      <input id="valorMensal" type="number" step="0.01" placeholder="Valor da mensalidade" />
+      <button onclick="salvarConfiguracaoFinanceira()">Salvar valores</button>
+    </div>
+
+    <div class="card admin-only">
+      <h3>Arrecadação do mês</h3>
+      <div class="muted">Somente administrador vê e edita esta área.</div>
+      <div id="pagamentos"></div>
+      <button onclick="salvarPagamentosMensais()">Salvar pagamentos do mês</button>
+    </div>
+
+    <div class="card">
+      <h3>Resumo automático</h3>
+      <div id="resumoFinanceiro">Carregando...</div>
+    </div>
+
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="gastos" class="screen">
+    <h2>Gastos do time</h2>
+    <div class="card">
+      <div class="muted">Todos podem ver os gastos. Só o administrador pode editar.</div>
+    </div>
+    <div class="card admin-only">
+      <input id="gastoDescricao" placeholder="Descrição do gasto" />
+      <input id="gastoValor" type="number" step="0.01" placeholder="Valor do gasto" />
+      <input id="gastoData" type="date" />
+      <button onclick="salvarGasto()">Adicionar gasto</button>
+    </div>
+    <div class="card">
+      <div class="muted">Total de gastos</div>
+      <div class="stat" id="totalGastos">R$ 0,00</div>
+    </div>
+    <div id="listaGastos"></div>
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="tutorialAPK" class="screen">
+    <h2>Gerar APK</h2>
+    <div class="card">
+      <h3>Ícone do app</h3>
+      <div class="muted">Use o arquivo icon.png incluído neste pacote.</div>
+    </div>
+    <div class="card">
+      <h3>Tela splash</h3>
+      <div class="muted">Já simulada no app com fundo preto e dourado e nome Controle da Pelada.</div>
+    </div>
+    <div class="card">
+      <h3>Passo a passo</h3>
+      <div class="muted">1. Publique este HTML no Netlify.</div>
+      <div class="muted">2. Abra o link no WebIntoApp ou AppCreator24.</div>
+      <div class="muted">3. Envie o link do site, nome do app e o icon.png.</div>
+      <div class="muted">4. Gere o APK e instale no Android.</div>
+    </div>
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="ranking" class="screen">
+    <h2>Ranking de presença</h2>
+    <div id="rankingLista"></div>
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: 'SUA_API_KEY',
+      authDomain: 'SEU_PROJETO.firebaseapp.com',
+      projectId: 'SEU_PROJETO'
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let currentUser = null;
+    let currentRole = 'user';
+    let cacheJogadores = [];
+    const ANOS = [2024, 2025, 2026, 2027, 2028, 2029, 2030];
+
+    function money(v) {
+      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function mesAtualNome() {
+      const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+      return meses[new Date().getMonth()];
+    }
+
+    function anoAtual() {
+      return String(new Date().getFullYear());
+    }
+
+    function setActive(id) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function show(id) {
+      setActive(id);
+    }
+
+    function abrirTutorialAPK() {
+      setActive('tutorialAPK');
+    }
+
+    function applyRoleUI() {
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = currentRole === 'admin' ? 'block' : 'none';
+      });
+      const info = currentUser ? `${currentUser.email} • ${currentRole === 'admin' ? 'Administrador' : 'Usuário'}` : '';
+      const ui = document.getElementById('userInfo');
+      if (ui) ui.textContent = info;
+    }
+
+    async function getUserRole(email) {
+      const snap = await db.collection('usuarios').where('email', '==', email).limit(1).get();
+      if (!snap.empty) return snap.docs[0].data().role || 'user';
+      return 'user';
+    }
+
+    async function registrar() {
+      try {
+        const cred = await auth.createUserWithEmailAndPassword(email.value, senha.value);
+        await db.collection('usuarios').add({ email: cred.user.email, role: 'user' });
+        alert('Conta criada com sucesso.');
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function login() {
+      try {
+        const cred = await auth.signInWithEmailAndPassword(email.value, senha.value);
+        currentUser = cred.user;
+        currentRole = await getUserRole(currentUser.email);
+        applyRoleUI();
+        await atualizarDashboard();
+        setActive('home');
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function logout() {
+      await auth.signOut();
+      currentUser = null;
+      currentRole = 'user';
+      setActive('login');
+    }
+
+    auth.onAuthStateChanged(async user => {
+      if (user) {
+        currentUser = user;
+        currentRole = await getUserRole(user.email);
+        applyRoleUI();
+        preencherAnos();
+        await atualizarDashboard();
+        setActive('home');
+      } else {
+        setActive('login');
+      }
+    });
+
+    function preencherAnos() {
+      const select = document.getElementById('ano');
+      if (!select) return;
+      select.innerHTML = ANOS.map(a => `<option>${a}</option>`).join('');
+      select.value = anoAtual();
+      document.getElementById('mes').value = mesAtualNome();
+    }
+
+    function toggleMensal() {
+      document.getElementById('mensalBox').classList.toggle('hidden', tipo.value !== 'Mensal');
+    }
+
+    async function salvarJogador() {
+      try {
+        await db.collection('jogadores').add({
+          nome: nome.value,
+          apelido: apelido.value,
+          tipo: tipo.value,
+          camisa: tipo.value === 'Mensal' ? camisa.value : '',
+          short: tipo.value === 'Mensal' ? short.value : '',
+          numero: tipo.value === 'Mensal' ? Number(numero.value || 0) : null,
+          criadoEm: new Date().toISOString()
+        });
+        alert('Jogador salvo.');
+        nome.value = '';
+        apelido.value = '';
+        numero.value = '';
+        tipo.value = 'Diária';
+        toggleMensal();
+        await atualizarDashboard();
+        setActive('home');
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function carregarJogadores() {
+      const snap = await db.collection('jogadores').orderBy('nome').get();
+      cacheJogadores = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+
+    function renderJogadoresFiltrados() {
+      const term = (document.getElementById('buscaJogador').value || '').toLowerCase();
+      const list = document.getElementById('listaJogadores');
+      const filtrados = cacheJogadores.filter(j =>
+        (j.nome || '').toLowerCase().includes(term) ||
+        (j.apelido || '').toLowerCase().includes(term)
+      );
+      list.innerHTML = filtrados.map(j => `
+        <div class="card">
+          <b>${j.nome || ''}</b> ${j.apelido ? `(${j.apelido})` : ''}<br>
+          <span class="badge ${j.tipo === 'Mensal' ? 'mensal' : 'diaria'}">${j.tipo}</span>
+          ${j.tipo === 'Mensal' ? `<div class="muted">Camisa ${j.camisa || '-'} • Short ${j.short || '-'} • Nº ${j.numero || '-'}</div>` : ''}
+        </div>
+      `).join('') || '<div class="card">Nenhum jogador encontrado.</div>';
+    }
+
+    async function abrirListaJogadores() {
+      await carregarJogadores();
+      document.getElementById('buscaJogador').value = '';
+      renderJogadoresFiltrados();
+      setActive('lista');
+    }
+
+    async function obterPresencaJogador(data, jogadorId) {
+      const snap = await db.collection('presencas').where('data', '==', data).where('jogadorId', '==', jogadorId).limit(1).get();
+      if (snap.empty) return null;
+      return { id: snap.docs[0].id, ...snap.docs[0].data() };
+    }
+
+    async function abrirPresenca() {
+      await carregarJogadores();
+      document.getElementById('dataPresenca').value = todayISO();
+      const data = document.getElementById('dataPresenca').value;
+      const box = document.getElementById('presencaLista');
+      box.innerHTML = cacheJogadores.map(j => `
+        <div class="card">
+          <b>${j.nome}</b> ${j.apelido ? `(${j.apelido})` : ''}
+          <div class="muted">${j.tipo}</div>
+          <div class="row">
+            <label><input type="checkbox" id="pres_${j.id}" /> Presente</label>
+            ${j.tipo === 'Diária' ? `<label><input type="checkbox" id="pagodia_${j.id}" /> Pagou diária</label>` : '<div class="muted">Mensal</div>'}
+          </div>
+          <div id="status_pres_${j.id}" class="muted"></div>
+        </div>
+      `).join('');
+
+      for (const j of cacheJogadores) {
+        const registro = await obterPresencaJogador(data, j.id);
+        const chkPres = document.getElementById(`pres_${j.id}`);
+        const chkPago = document.getElementById(`pagodia_${j.id}`);
+        const status = document.getElementById(`status_pres_${j.id}`);
+        if (registro) {
+          chkPres.checked = !!registro.presente;
+          if (chkPago) chkPago.checked = !!registro.pagouDiaria;
+          if (currentRole !== 'admin') {
+            chkPres.disabled = true;
+            if (chkPago) chkPago.disabled = true;
+          }
+          status.textContent = currentRole === 'admin'
+            ? `Presença já registrada por ${registro.confirmadoPor || 'usuário'}. Administrador pode alterar.`
+            : 'Presença já registrada. Somente o administrador pode alterar.';
+        } else {
+          status.textContent = 'Ainda não registrada.';
+        }
+      }
+      setActive('presenca');
+    }
+
+    async function abrirMinhaPresenca() {
+      await carregarJogadores();
+      document.getElementById('dataMinhaPresenca').value = todayISO();
+      document.getElementById('meuJogador').innerHTML = cacheJogadores.map(j => `<option value="${j.id}">${j.nome}${j.apelido ? ` (${j.apelido})` : ''}</option>`).join('');
+      await atualizarStatusMinhaPresenca();
+      setActive('minhaPresenca');
+    }
+
+    async function atualizarStatusMinhaPresenca() {
+      const data = document.getElementById('dataMinhaPresenca').value || todayISO();
+      const jogadorId = document.getElementById('meuJogador').value;
+      const statusBox = document.getElementById('statusMinhaPresenca');
+      if (!jogadorId) {
+        statusBox.innerHTML = '<div class="card">Selecione um jogador.</div>';
+        return;
+      }
+      const registro = await obterPresencaJogador(data, jogadorId);
+      if (registro) {
+        document.getElementById('estareiPresente').checked = !!registro.presente;
+      } else {
+        document.getElementById('estareiPresente').checked = false;
+      }
+      statusBox.innerHTML = `<div class="card">${registro ? 'Sua presença já foi registrada. Somente o administrador pode alterar depois.' : 'Você pode confirmar sua presença normalmente.'}</div>`;
+      document.getElementById('estareiPresente').disabled = !!registro && currentRole !== 'admin';
+    }
+
+    async function getConfigFinanceiro() {
+      const doc = await db.collection('configuracoes').doc('financeiro').get();
+      if (doc.exists) return doc.data();
+      return { valorDiaria: 0, valorMensal: 0 };
+    }
+
+    async function salvarConfiguracaoFinanceira() {
+      try {
+        if (currentRole !== 'admin') return alert('Apenas administrador pode editar.');
+        await db.collection('configuracoes').doc('financeiro').set({
+          valorDiaria: Number(document.getElementById('valorDiaria').value || 0),
+          valorMensal: Number(document.getElementById('valorMensal').value || 0)
+        });
+        alert('Valores salvos.');
+        await abrirFinanceiro();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function salvarPresenca() {
+      try {
+        const data = document.getElementById('dataPresenca').value || todayISO();
+        const cfg = await getConfigFinanceiro();
+        for (const j of cacheJogadores) {
+          const existente = await obterPresencaJogador(data, j.id);
+          if (existente && currentRole !== 'admin') continue;
+          const presente = document.getElementById(`pres_${j.id}`)?.checked || false;
+          const pagouDiaria = j.tipo === 'Diária' ? (document.getElementById(`pagodia_${j.id}`)?.checked || false) : false;
+          const payload = {
+            jogadorId: j.id,
+            nome: j.nome,
+            data,
+            presente,
+            pagouDiaria,
+            valorDiaria: pagouDiaria ? Number(cfg.valorDiaria || 0) : 0,
+            tipo: j.tipo,
+            confirmadoPor: currentUser?.email || 'sistema',
+            atualizadoEm: new Date().toISOString()
+          };
+          if (existente) {
+            await db.collection('presencas').doc(existente.id).set(payload);
+          } else {
+            await db.collection('presencas').add(payload);
+          }
+        }
+        alert('Presença salva.');
+        await atualizarDashboard();
+        setActive('home');
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function salvarMinhaPresenca() {
+      try {
+        const data = document.getElementById('dataMinhaPresenca').value || todayISO();
+        const jogadorId = document.getElementById('meuJogador').value;
+        const presente = document.getElementById('estareiPresente').checked;
+        const registroExistente = await obterPresencaJogador(data, jogadorId);
+        if (registroExistente && currentRole !== 'admin') return alert('Sua presença já foi registrada. Só o administrador pode alterar depois.');
+        const jogador = cacheJogadores.find(j => j.id === jogadorId);
+        if (!jogador) return alert('Selecione um jogador.');
+        const payload = {
+          jogadorId,
+          nome: jogador.nome,
+          data,
+          presente,
+          pagouDiaria: false,
+          valorDiaria: 0,
+          tipo: jogador.tipo,
+          confirmadoPor: currentUser?.email || 'jogador',
+          atualizadoEm: new Date().toISOString()
+        };
+        if (registroExistente) {
+          await db.collection('presencas').doc(registroExistente.id).set(payload);
+        } else {
+          await db.collection('presencas').add(payload);
+        }
+        alert('Sua presença foi confirmada. Agora só o administrador pode alterar o seu registro.');
+        await atualizarStatusMinhaPresenca();
+        await atualizarDashboard();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function abrirSorteio() {
+      await carregarJogadores();
+      const box = document.getElementById('sorteioJogadores');
+      box.innerHTML = cacheJogadores.map(j => `
+        <div class="card">
+          <label><input type="checkbox" id="sort_${j.id}" /> ${j.nome} ${j.apelido ? `(${j.apelido})` : ''}</label>
+        </div>
+      `).join('');
+      document.getElementById('resultadoSorteio').innerHTML = '';
+      setActive('sorteio');
+    }
+
+    function embaralhar(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function sortearTimes() {
+      const qtd = Math.max(2, Number(document.getElementById('qtdTimes').value || 2));
+      const selecionados = cacheJogadores.filter(j => document.getElementById(`sort_${j.id}`)?.checked);
+      if (!selecionados.length) return alert('Selecione pelo menos 1 jogador.');
+      const embaralhados = embaralhar(selecionados);
+      const times = Array.from({ length: qtd }, (_, i) => ({ nome: `Time ${i + 1}`, jogadores: [] }));
+      embaralhados.forEach((j, idx) => times[idx % qtd].jogadores.push(j));
+      document.getElementById('resultadoSorteio').innerHTML = times.map(t => `
+        <div class="team-card">
+          <h3>${t.nome}</h3>
+          ${t.jogadores.map(j => `<div>${j.nome} ${j.apelido ? `(${j.apelido})` : ''}</div>`).join('')}
+        </div>
+      `).join('');
+    }
+
+    async function abrirFinanceiro() {
+      preencherAnos();
+      const cfg = await getConfigFinanceiro();
+      document.getElementById('valorDiaria').value = cfg.valorDiaria || '';
+      document.getElementById('valorMensal').value = cfg.valorMensal || '';
+      await renderPagamentosMensais();
+      await renderResumoFinanceiro();
+      setActive('financeiro');
+    }
+
+    async function renderPagamentosMensais() {
+      if (currentRole !== 'admin') return;
+      await carregarJogadores();
+      const list = cacheJogadores.filter(j => j.tipo === 'Mensal');
+      const mes = document.getElementById('mes').value;
+      const ano = document.getElementById('ano').value;
+      const box = document.getElementById('pagamentos');
+      box.innerHTML = '';
+      for (const j of list) {
+        const snap = await db.collection('pagamentosMensais')
+          .where('jogadorId', '==', j.id)
+          .where('mes', '==', mes)
+          .where('ano', '==', ano)
+          .limit(1)
+          .get();
+        const status = !snap.empty ? (snap.docs[0].data().status || 'Pendente') : 'Pendente';
+        box.innerHTML += `
+          <div class="card">
+            <b>${j.nome}</b>
+            <select id="mensal_${j.id}">
+              <option ${status === 'Pago' ? 'selected' : ''}>Pago</option>
+              <option ${status === 'Pendente' ? 'selected' : ''}>Pendente</option>
+            </select>
+          </div>
+        `;
+      }
+    }
+
+    async function salvarPagamentosMensais() {
+      try {
+        if (currentRole !== 'admin') return alert('Apenas administrador pode editar.');
+        const cfg = await getConfigFinanceiro();
+        const mes = document.getElementById('mes').value;
+        const ano = document.getElementById('ano').value;
+        await carregarJogadores();
+        const mensalistas = cacheJogadores.filter(j => j.tipo === 'Mensal');
+        for (const j of mensalistas) {
+          const status = document.getElementById(`mensal_${j.id}`).value;
+          const snap = await db.collection('pagamentosMensais')
+            .where('jogadorId', '==', j.id)
+            .where('mes', '==', mes)
+            .where('ano', '==', ano)
+            .limit(1)
+            .get();
+          const payload = {
+            jogadorId: j.id,
+            nome: j.nome,
+            mes,
+            ano,
+            status,
+            valor: status === 'Pago' ? Number(cfg.valorMensal || 0) : 0
+          };
+          if (!snap.empty) {
+            await db.collection('pagamentosMensais').doc(snap.docs[0].id).set(payload);
+          } else {
+            await db.collection('pagamentosMensais').add(payload);
+          }
+        }
+        alert('Pagamentos mensais salvos.');
+        await atualizarDashboard();
+        await renderResumoFinanceiro();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function renderResumoFinanceiro() {
+      const mes = document.getElementById('mes').value || mesAtualNome();
+      const ano = document.getElementById('ano').value || anoAtual();
+
+      const presencas = await db.collection('presencas').get();
+      let totalDiarias = 0;
+      presencas.forEach(d => {
+        const item = d.data();
+        if (item.pagouDiaria && item.data) {
+          const dt = new Date(item.data + 'T00:00:00');
+          const nomeMes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][dt.getMonth()];
+          const anoItem = String(dt.getFullYear());
+          if (nomeMes === mes && anoItem === ano) totalDiarias += Number(item.valorDiaria || 0);
+        }
+      });
+
+      const pagamentos = await db.collection('pagamentosMensais').where('mes','==',mes).where('ano','==',ano).get();
+      let totalMensal = 0;
+      let pagos = 0;
+      let pendentes = 0;
+      pagamentos.forEach(d => {
+        const item = d.data();
+        if (item.status === 'Pago') {
+          pagos += 1;
+          totalMensal += Number(item.valor || 0);
+        } else {
+          pendentes += 1;
+        }
+      });
+
+      const total = totalDiarias + totalMensal;
+      document.getElementById('resumoFinanceiro').innerHTML = `
+        <div class="muted">Diárias recebidas</div>
+        <div class="stat">${money(totalDiarias)}</div>
+        <div class="muted">Mensalidades recebidas</div>
+        <div class="stat">${money(totalMensal)}</div>
+        <div class="muted">Mensalistas pagos: ${pagos} • Pendentes: ${pendentes}</div>
+        ${currentRole === 'admin' ? `<hr><div class="muted">Total arrecadado no período</div><div class="stat">${money(total)}</div>` : ''}
+      `;
+      const stat = document.getElementById('statArrecadado');
+      if (stat) stat.textContent = money(total);
+    }
+
+    async function abrirGastos() {
+      document.getElementById('gastoData').value = todayISO();
+      await renderGastos();
+      setActive('gastos');
+    }
+
+    async function salvarGasto() {
+      try {
+        if (currentRole !== 'admin') return alert('Apenas administrador pode editar.');
+        await db.collection('gastos').add({
+          descricao: document.getElementById('gastoDescricao').value,
+          valor: Number(document.getElementById('gastoValor').value || 0),
+          data: document.getElementById('gastoData').value || todayISO(),
+          criadoEm: new Date().toISOString()
+        });
+        document.getElementById('gastoDescricao').value = '';
+        document.getElementById('gastoValor').value = '';
+        document.getElementById('gastoData').value = todayISO();
+        await renderGastos();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    async function renderGastos() {
+      const snap = await db.collection('gastos').orderBy('data', 'desc').get();
+      let total = 0;
+      const box = document.getElementById('listaGastos');
+      box.innerHTML = '';
+      snap.forEach(d => {
+        const g = d.data();
+        total += Number(g.valor || 0);
+        box.innerHTML += `
+          <div class="card">
+            <b>${g.descricao || 'Sem descrição'}</b>
+            <div class="muted">${g.data || '-'}</div>
+            <div class="stat" style="font-size:18px">${money(g.valor || 0)}</div>
+          </div>
+        `;
+      });
+      document.getElementById('totalGastos').textContent = money(total);
+    }
+
+    async function abrirRanking() {
+      const snap = await db.collection('presencas').get();
+      const cont = {};
+      snap.forEach(d => {
+        const p = d.data();
+        if (p.presente) cont[p.nome] = (cont[p.nome] || 0) + 1;
+      });
+      const arr = Object.entries(cont).sort((a,b) => b[1] - a[1]);
+      document.getElementById('rankingLista').innerHTML = arr.map(([nome, qtd], idx) => `
+        <div class="card">
+          <b>${idx + 1}º ${nome}</b>
+          <div class="muted">${qtd} partidas</div>
+        </div>
+      `).join('') || '<div class="card">Nenhuma presença registrada ainda.</div>';
+      setActive('ranking');
+    }
+
+    async function atualizarDashboard() {
+      await carregarJogadores();
+      document.getElementById('statJogadores').textContent = cacheJogadores.length;
+      document.getElementById('statMensais').textContent = cacheJogadores.filter(j => j.tipo === 'Mensal').length;
+
+      const hoje = todayISO();
+      const pres = await db.collection('presencas').where('data', '==', hoje).get();
+      let presentesHoje = 0;
+      pres.forEach(d => {
+        if (d.data().presente) presentesHoje += 1;
+      });
+      document.getElementById('statHoje').textContent = presentesHoje;
+
+      preencherAnos();
+      await renderResumoFinanceiro();
+      applyRoleUI();
+    }
+
+    document.addEventListener('change', async (e) => {
+      if (e.target && (e.target.id === 'mes' || e.target.id === 'ano')) {
+        if (document.getElementById('financeiro').classList.contains('active')) {
+          await renderPagamentosMensais();
+          await renderResumoFinanceiro();
+        }
+      }
+      if (e.target && e.target.id === 'dataPresenca') {
+        if (document.getElementById('presenca').classList.contains('active')) {
+          await abrirPresenca();
+        }
+      }
+      if (e.target && (e.target.id === 'dataMinhaPresenca' || e.target.id === 'meuJogador')) {
+        if (document.getElementById('minhaPresenca').classList.contains('active')) {
+          await atualizarStatusMinhaPresenca();
+        }
+      }
+    });
+
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const splash = document.getElementById('splash');
+        if (splash) splash.classList.add('hide');
+      }, 1400);
+    });
+  </script>
+  <!-- Criado por Magno Vital Freires © 2026 -->
+</body>
+</html>
