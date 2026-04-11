@@ -147,6 +147,21 @@
       color: #caa943;
       margin-bottom: 6px;
     }
+    .pix-box {
+      background: #111111;
+      border: 1px dashed #d4af37;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 8px;
+    }
+    .field-inline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .field-inline input {
+      margin: 0;
+    }
   </style>
 </head>
 <body>
@@ -162,6 +177,7 @@
     <div class="card">
       <input id="email" type="email" placeholder="Email" />
       <input id="senha" type="password" placeholder="Senha" />
+      <label><input type="checkbox" id="mostrarSenhaLogin" onchange="toggleSenha('senha', this.checked)" /> Mostrar senha</label>
       <button onclick="login()">Entrar</button>
       <button class="secondary" onclick="registrar()">Criar conta</button>
     </div>
@@ -172,7 +188,7 @@
       <div class="section-title">Acesso rápido</div>
       <div class="row">
         <button class="secondary small" onclick="abrirMinhaPresenca()">🙋 Minha presença</button>
-        <button class="secondary small" onclick="abrirTutorialAPK()">📱 Gerar APK</button>
+        <button class="secondary small" onclick="abrirPagamento()">💳 Pagamento</button>
       </div>
     </div>
 
@@ -196,6 +212,7 @@
     <button onclick="abrirPresenca()">✅ Presença</button>
     <button onclick="abrirSorteio()">🎲 Sorteio de times</button>
     <button onclick="abrirFinanceiro()">💰 Financeiro</button>
+    <button onclick="abrirPagamento()">🏦 Aba de pagamento</button>
     <button onclick="abrirGastos()">🧾 Gastos do time</button>
     <button onclick="abrirRanking()">🏆 Ranking</button>
   </div>
@@ -278,6 +295,13 @@
       <select id="ano"></select>
     </div>
 
+    <div class="card">
+      <h3>Pagamento via PIX</h3>
+      <div class="muted">Chave PIX: <b>magnokill@gmail.com</b></div>
+      <div class="muted">Nome: <b>Magno Vital Freires</b></div>
+      <div class="muted">Banco: <b>MercadoPago</b></div>
+    </div>
+
     <div class="card admin-only">
       <input id="valorDiaria" type="number" step="0.01" placeholder="Valor da diária" />
       <input id="valorMensal" type="number" step="0.01" placeholder="Valor da mensalidade" />
@@ -296,6 +320,38 @@
       <div id="resumoFinanceiro">Carregando...</div>
     </div>
 
+    <button class="secondary" onclick="show('home')">Voltar</button>
+  </div>
+
+  <div id="pagamento" class="screen">
+    <h2>Aba de pagamento</h2>
+    <div class="card">
+      <div class="muted">Faça o PIX e informe abaixo para o administrador.</div>
+      <div class="pix-box">
+        <div class="muted">Chave PIX</div>
+        <div><b id="pixKeyText">magnokill@gmail.com</b></div>
+        <button class="secondary small" type="button" onclick="copiarChavePix()">📋 Copiar chave PIX</button>
+        <div class="muted" id="pixCopyStatus"></div>
+        <div class="muted" style="margin-top:8px">Nome</div>
+        <div><b>Magno Vital Freires</b></div>
+        <div class="muted" style="margin-top:8px">Banco</div>
+        <div><b>MercadoPago</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <select id="pagamentoJogador"></select>
+      <div class="row">
+        <select id="pagamentoMes"></select>
+        <select id="pagamentoAno"></select>
+      </div>
+      <input id="nomePagador" placeholder="Nome de quem pagou" />
+      <div class="muted">Esse nome vai aparecer para o administrador ao lado do jogador no financeiro.</div>
+      <div class="muted">Funciona para jogador mensalista e também para jogador de diária.</div>
+      <button onclick="informarPagamento()">Informar pagamento</button>
+    </div>
+
+    <div id="statusPagamento"></div>
     <button class="secondary" onclick="show('home')">Voltar</button>
   </div>
 
@@ -318,26 +374,6 @@
     <button class="secondary" onclick="show('home')">Voltar</button>
   </div>
 
-  <div id="tutorialAPK" class="screen">
-    <h2>Gerar APK</h2>
-    <div class="card">
-      <h3>Ícone do app</h3>
-      <div class="muted">Use o arquivo icon.png incluído neste pacote.</div>
-    </div>
-    <div class="card">
-      <h3>Tela splash</h3>
-      <div class="muted">Já simulada no app com fundo preto e dourado e nome Controle da Pelada.</div>
-    </div>
-    <div class="card">
-      <h3>Passo a passo</h3>
-      <div class="muted">1. Publique este HTML no Netlify.</div>
-      <div class="muted">2. Abra o link no WebIntoApp ou AppCreator24.</div>
-      <div class="muted">3. Envie o link do site, nome do app e o icon.png.</div>
-      <div class="muted">4. Gere o APK e instale no Android.</div>
-    </div>
-    <button class="secondary" onclick="show('home')">Voltar</button>
-  </div>
-
   <div id="ranking" class="screen">
     <h2>Ranking de presença</h2>
     <div id="rankingLista"></div>
@@ -346,13 +382,9 @@
 
   <script>
     const firebaseConfig = {
-      apiKey: "AIzaSyBcY9hDznVmG-8HeaUAdTpRdy4AuvMZQVY",
-  authDomain: "controle-da-pelada.firebaseapp.com",
-  projectId: "controle-da-pelada",
-  storageBucket: "controle-da-pelada.firebasestorage.app",
-  messagingSenderId: "533404667145",
-  appId: "1:533404667145:web:6ef4701d8122b10ecf57d8",
-  measurementId: "G-G9E6CQ9KB0"
+      apiKey: 'SUA_API_KEY',
+      authDomain: 'SEU_PROJETO.firebaseapp.com',
+      projectId: 'SEU_PROJETO'
     };
 
     firebase.initializeApp(firebaseConfig);
@@ -362,10 +394,22 @@
     let currentUser = null;
     let currentRole = 'user';
     let cacheJogadores = [];
+    let cfgCache = { valorDiaria: 0, valorMensal: 0 };
     const ANOS = [2024, 2025, 2026, 2027, 2028, 2029, 2030];
 
     function money(v) {
       return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    async function copiarChavePix() {
+      const chave = document.getElementById('pixKeyText')?.textContent || 'magnokill@gmail.com';
+      const status = document.getElementById('pixCopyStatus');
+      try {
+        await navigator.clipboard.writeText(chave);
+        if (status) status.textContent = 'Chave PIX copiada.';
+      } catch (e) {
+        if (status) status.textContent = 'Não foi possível copiar automaticamente. Chave: ' + chave;
+      }
     }
 
     function todayISO() {
@@ -390,8 +434,10 @@
       setActive(id);
     }
 
-    function abrirTutorialAPK() {
-      setActive('tutorialAPK');
+    function toggleSenha(inputId, mostrar) {
+      const campo = document.getElementById(inputId);
+      if (!campo) return;
+      campo.type = mostrar ? 'text' : 'password';
     }
 
     function applyRoleUI() {
@@ -411,7 +457,9 @@
 
     async function registrar() {
       try {
-        const cred = await auth.createUserWithEmailAndPassword(email.value, senha.value);
+        const emailInput = document.getElementById('email').value.trim();
+        const senhaInput = document.getElementById('senha').value;
+        const cred = await auth.createUserWithEmailAndPassword(emailInput, senhaInput);
         await db.collection('usuarios').add({ email: cred.user.email, role: 'user' });
         alert('Conta criada com sucesso.');
       } catch (e) {
@@ -421,7 +469,9 @@
 
     async function login() {
       try {
-        const cred = await auth.signInWithEmailAndPassword(email.value, senha.value);
+        const emailInput = document.getElementById('email').value.trim();
+        const senhaInput = document.getElementById('senha').value;
+        const cred = await auth.signInWithEmailAndPassword(emailInput, senhaInput);
         currentUser = cred.user;
         currentRole = await getUserRole(currentUser.email);
         applyRoleUI();
@@ -445,6 +495,7 @@
         currentRole = await getUserRole(user.email);
         applyRoleUI();
         preencherAnos();
+        preencherSeletoresPagamento();
         await atualizarDashboard();
         setActive('home');
       } else {
@@ -458,6 +509,24 @@
       select.innerHTML = ANOS.map(a => `<option>${a}</option>`).join('');
       select.value = anoAtual();
       document.getElementById('mes').value = mesAtualNome();
+    }
+
+    function preencherSeletoresPagamento() {
+      const mesSelect = document.getElementById('pagamentoMes');
+      const anoSelect = document.getElementById('pagamentoAno');
+      if (mesSelect) {
+        mesSelect.innerHTML = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']
+          .map(m => `<option>${m}</option>`).join('');
+        mesSelect.value = mesAtualNome();
+      }
+      if (anoSelect) {
+        anoSelect.innerHTML = ANOS.map(a => `<option>${a}</option>`).join('');
+        anoSelect.value = anoAtual();
+      }
+      if (currentUser) {
+        const nomePagador = document.getElementById('nomePagador');
+        if (nomePagador && !nomePagador.value) nomePagador.value = currentUser.email;
+      }
     }
 
     function toggleMensal() {
@@ -502,7 +571,8 @@
       );
       list.innerHTML = filtrados.map(j => `
         <div class="card">
-          <b>${j.nome || ''}</b> ${j.apelido ? `(${j.apelido})` : ''}<br>
+          <b>${j.nome || ''}</b> ${j.apelido ? `(${j.apelido})` : ''}
+          <br>
           <span class="badge ${j.tipo === 'Mensal' ? 'mensal' : 'diaria'}">${j.tipo}</span>
           ${j.tipo === 'Mensal' ? `<div class="muted">Camisa ${j.camisa || '-'} • Short ${j.short || '-'} • Nº ${j.numero || '-'}</div>` : ''}
         </div>
@@ -587,143 +657,101 @@
       document.getElementById('estareiPresente').disabled = !!registro && currentRole !== 'admin';
     }
 
-    async function getConfigFinanceiro() {
-      const doc = await db.collection('configuracoes').doc('financeiro').get();
-      if (doc.exists) return doc.data();
-      return { valorDiaria: 0, valorMensal: 0 };
+    async function abrirPagamento() {
+      await carregarJogadores();
+      preencherSeletoresPagamento();
+      const selectJogador = document.getElementById('pagamentoJogador');
+      const todosJogadores = cacheJogadores;
+      selectJogador.innerHTML = todosJogadores.map(j => `<option value="${j.id}">${j.nome}${j.apelido ? ` (${j.apelido})` : ''} • ${j.tipo}</option>`).join('');
+      if (currentUser) document.getElementById('nomePagador').value = currentUser.email;
+      await renderStatusPagamento();
+      setActive('pagamento');
     }
 
-    async function salvarConfiguracaoFinanceira() {
-      try {
-        if (currentRole !== 'admin') return alert('Apenas administrador pode editar.');
-        await db.collection('configuracoes').doc('financeiro').set({
-          valorDiaria: Number(document.getElementById('valorDiaria').value || 0),
-          valorMensal: Number(document.getElementById('valorMensal').value || 0)
-        });
-        alert('Valores salvos.');
-        await abrirFinanceiro();
-      } catch (e) {
-        alert(e.message);
+    async function renderStatusPagamento() {
+      const box = document.getElementById('statusPagamento');
+      const jogadorId = document.getElementById('pagamentoJogador').value;
+      const mes = document.getElementById('pagamentoMes').value || mesAtualNome();
+      const ano = document.getElementById('pagamentoAno').value || anoAtual();
+      if (!jogadorId) {
+        box.innerHTML = '<div class="card">Nenhum jogador cadastrado ainda.</div>';
+        return;
       }
-    }
-
-    async function salvarPresenca() {
-      try {
-        const data = document.getElementById('dataPresenca').value || todayISO();
-        const cfg = await getConfigFinanceiro();
-        for (const j of cacheJogadores) {
-          const existente = await obterPresencaJogador(data, j.id);
-          if (existente && currentRole !== 'admin') continue;
-          const presente = document.getElementById(`pres_${j.id}`)?.checked || false;
-          const pagouDiaria = j.tipo === 'Diária' ? (document.getElementById(`pagodia_${j.id}`)?.checked || false) : false;
-          const payload = {
-            jogadorId: j.id,
-            nome: j.nome,
-            data,
-            presente,
-            pagouDiaria,
-            valorDiaria: pagouDiaria ? Number(cfg.valorDiaria || 0) : 0,
-            tipo: j.tipo,
-            confirmadoPor: currentUser?.email || 'sistema',
-            atualizadoEm: new Date().toISOString()
-          };
-          if (existente) {
-            await db.collection('presencas').doc(existente.id).set(payload);
-          } else {
-            await db.collection('presencas').add(payload);
-          }
-        }
-        alert('Presença salva.');
-        await atualizarDashboard();
-        setActive('home');
-      } catch (e) {
-        alert(e.message);
+      const snap = await db.collection('solicitacoesPagamento')
+        .where('jogadorId', '==', jogadorId)
+        .where('mes', '==', mes)
+        .where('ano', '==', ano)
+        .limit(1)
+        .get();
+      if (snap.empty) {
+        box.innerHTML = '<div class="card">Ainda não existe aviso de pagamento para esse jogador nesse período.</div>';
+        return;
       }
+      const item = snap.docs[0].data();
+      box.innerHTML = `
+        <div class="card">
+          <b>Pagamento informado</b>
+          <div class="muted">Jogador: ${item.nomeJogador || '-'}</div>
+          <div class="muted">Tipo: ${item.tipoJogador || '-'}</div>
+          <div class="muted">Pagador: ${item.nomePagador || '-'}</div>
+          <div class="muted">Mês/Ano: ${item.mes}/${item.ano}</div>
+          <div class="muted">Status: ${item.status || 'Informado'}</div>
+        </div>
+      `;
     }
 
-    async function salvarMinhaPresenca() {
+    async function informarPagamento() {
       try {
-        const data = document.getElementById('dataMinhaPresenca').value || todayISO();
-        const jogadorId = document.getElementById('meuJogador').value;
-        const presente = document.getElementById('estareiPresente').checked;
-        const registroExistente = await obterPresencaJogador(data, jogadorId);
-        if (registroExistente && currentRole !== 'admin') return alert('Sua presença já foi registrada. Só o administrador pode alterar depois.');
+        const jogadorId = document.getElementById('pagamentoJogador').value;
+        const mes = document.getElementById('pagamentoMes').value;
+        const ano = document.getElementById('pagamentoAno').value;
+        const nomePagador = document.getElementById('nomePagador').value.trim() || currentUser?.email || 'Pagador';
         const jogador = cacheJogadores.find(j => j.id === jogadorId);
         if (!jogador) return alert('Selecione um jogador.');
+        const snap = await db.collection('solicitacoesPagamento')
+          .where('jogadorId', '==', jogadorId)
+          .where('mes', '==', mes)
+          .where('ano', '==', ano)
+          .limit(1)
+          .get();
         const payload = {
           jogadorId,
-          nome: jogador.nome,
-          data,
-          presente,
-          pagouDiaria: false,
-          valorDiaria: 0,
-          tipo: jogador.tipo,
-          confirmadoPor: currentUser?.email || 'jogador',
-          atualizadoEm: new Date().toISOString()
+          nomeJogador: jogador.nome,
+          tipoJogador: jogador.tipo,
+          mes,
+          ano,
+          nomePagador,
+          emailPagador: currentUser?.email || '',
+          status: 'Informado',
+          informadoEm: new Date().toISOString()
         };
-        if (registroExistente) {
-          await db.collection('presencas').doc(registroExistente.id).set(payload);
+        if (!snap.empty) {
+          await db.collection('solicitacoesPagamento').doc(snap.docs[0].id).set(payload);
         } else {
-          await db.collection('presencas').add(payload);
+          await db.collection('solicitacoesPagamento').add(payload);
         }
-        alert('Sua presença foi confirmada. Agora só o administrador pode alterar o seu registro.');
-        await atualizarStatusMinhaPresenca();
-        await atualizarDashboard();
+        alert('Pagamento informado com sucesso.');
+        await renderStatusPagamento();
       } catch (e) {
         alert(e.message);
       }
     }
 
-    async function abrirSorteio() {
-      await carregarJogadores();
-      const box = document.getElementById('sorteioJogadores');
-      box.innerHTML = cacheJogadores.map(j => `
-        <div class="card">
-          <label><input type="checkbox" id="sort_${j.id}" /> ${j.nome} ${j.apelido ? `(${j.apelido})` : ''}</label>
-        </div>
-      `).join('');
-      document.getElementById('resultadoSorteio').innerHTML = '';
-      setActive('sorteio');
-    }
-
-    function embaralhar(arr) {
-      const a = [...arr];
-      for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-      }
-      return a;
-    }
-
-    function sortearTimes() {
-      const qtd = Math.max(2, Number(document.getElementById('qtdTimes').value || 2));
-      const selecionados = cacheJogadores.filter(j => document.getElementById(`sort_${j.id}`)?.checked);
-      if (!selecionados.length) return alert('Selecione pelo menos 1 jogador.');
-      const embaralhados = embaralhar(selecionados);
-      const times = Array.from({ length: qtd }, (_, i) => ({ nome: `Time ${i + 1}`, jogadores: [] }));
-      embaralhados.forEach((j, idx) => times[idx % qtd].jogadores.push(j));
-      document.getElementById('resultadoSorteio').innerHTML = times.map(t => `
-        <div class="team-card">
-          <h3>${t.nome}</h3>
-          ${t.jogadores.map(j => `<div>${j.nome} ${j.apelido ? `(${j.apelido})` : ''}</div>`).join('')}
-        </div>
-      `).join('');
-    }
-
-    async function abrirFinanceiro() {
-      preencherAnos();
-      const cfg = await getConfigFinanceiro();
-      document.getElementById('valorDiaria').value = cfg.valorDiaria || '';
-      document.getElementById('valorMensal').value = cfg.valorMensal || '';
-      await renderPagamentosMensais();
-      await renderResumoFinanceiro();
-      setActive('financeiro');
+    async function buscarSolicitacaoPagamento(jogadorId, mes, ano) {
+      const snap = await db.collection('solicitacoesPagamento')
+        .where('jogadorId', '==', jogadorId)
+        .where('mes', '==', mes)
+        .where('ano', '==', ano)
+        .limit(1)
+        .get();
+      if (snap.empty) return null;
+      return { id: snap.docs[0].id, ...snap.docs[0].data() };
     }
 
     async function renderPagamentosMensais() {
       if (currentRole !== 'admin') return;
       await carregarJogadores();
-      const list = cacheJogadores.filter(j => j.tipo === 'Mensal');
+      const list = cacheJogadores;
       const mes = document.getElementById('mes').value;
       const ano = document.getElementById('ano').value;
       const box = document.getElementById('pagamentos');
@@ -736,15 +764,23 @@
           .limit(1)
           .get();
         const status = !snap.empty ? (snap.docs[0].data().status || 'Pendente') : 'Pendente';
+        const solicitacao = await buscarSolicitacaoPagamento(j.id, mes, ano);
         box.innerHTML += `
           <div class="card">
             <b>${j.nome}</b>
-            <select id="mensal_${j.id}">
+            <div class="muted">Tipo: ${j.tipo}</div>
+            <div class="muted">${solicitacao ? `Pagador informado: ${solicitacao.nomePagador || '-'}` : 'Nenhum pagador informado ainda.'}</div>
+            <div class="muted">${solicitacao ? `Email do usuário: ${solicitacao.emailPagador || '-'}` : ''}</div>
+            <div class="muted">Valor de referência: ${j.tipo === 'Mensal' ? money(cfgCache.valorMensal || 0) : money(cfgCache.valorDiaria || 0)}</div>
+            <select id="pagto_${j.id}">
               <option ${status === 'Pago' ? 'selected' : ''}>Pago</option>
               <option ${status === 'Pendente' ? 'selected' : ''}>Pendente</option>
             </select>
           </div>
         `;
+      }
+      if (!list.length) {
+        box.innerHTML = '<div class="card">Nenhum jogador cadastrado.</div>';
       }
     }
 
@@ -755,40 +791,53 @@
         const mes = document.getElementById('mes').value;
         const ano = document.getElementById('ano').value;
         await carregarJogadores();
-        const mensalistas = cacheJogadores.filter(j => j.tipo === 'Mensal');
-        for (const j of mensalistas) {
-          const status = document.getElementById(`mensal_${j.id}`).value;
+        const jogadores = cacheJogadores;
+        for (const j of jogadores) {
+          const status = document.getElementById(`pagto_${j.id}`).value;
+          const solicitacao = await buscarSolicitacaoPagamento(j.id, mes, ano);
           const snap = await db.collection('pagamentosMensais')
             .where('jogadorId', '==', j.id)
             .where('mes', '==', mes)
             .where('ano', '==', ano)
             .limit(1)
             .get();
+          const valorReferencia = j.tipo === 'Mensal' ? Number(cfg.valorMensal || 0) : Number(cfg.valorDiaria || 0);
           const payload = {
             jogadorId: j.id,
             nome: j.nome,
+            tipo: j.tipo,
             mes,
             ano,
             status,
-            valor: status === 'Pago' ? Number(cfg.valorMensal || 0) : 0
+            valor: status === 'Pago' ? valorReferencia : 0,
+            nomePagador: solicitacao?.nomePagador || '',
+            emailPagador: solicitacao?.emailPagador || '',
+            atualizadoPor: currentUser?.email || 'admin'
           };
           if (!snap.empty) {
             await db.collection('pagamentosMensais').doc(snap.docs[0].id).set(payload);
           } else {
             await db.collection('pagamentosMensais').add(payload);
           }
+          if (solicitacao) {
+            await db.collection('solicitacoesPagamento').doc(solicitacao.id).set({
+              ...solicitacao,
+              status: status === 'Pago' ? 'Confirmado pelo admin' : 'Informado'
+            });
+          }
         }
-        alert('Pagamentos mensais salvos.');
+        alert('Pagamentos salvos.');
         await atualizarDashboard();
         await renderResumoFinanceiro();
+        await renderPagamentosMensais();
       } catch (e) {
         alert(e.message);
       }
     }
 
     async function renderResumoFinanceiro() {
-      const mes = document.getElementById('mes').value || mesAtualNome();
-      const ano = document.getElementById('ano').value || anoAtual();
+      const mes = document.getElementById('mes')?.value || mesAtualNome();
+      const ano = document.getElementById('ano')?.value || anoAtual();
 
       const presencas = await db.collection('presencas').get();
       let totalDiarias = 0;
@@ -903,6 +952,7 @@
       document.getElementById('statHoje').textContent = presentesHoje;
 
       preencherAnos();
+      preencherSeletoresPagamento();
       await renderResumoFinanceiro();
       applyRoleUI();
     }
@@ -922,6 +972,11 @@
       if (e.target && (e.target.id === 'dataMinhaPresenca' || e.target.id === 'meuJogador')) {
         if (document.getElementById('minhaPresenca').classList.contains('active')) {
           await atualizarStatusMinhaPresenca();
+        }
+      }
+      if (e.target && (e.target.id === 'pagamentoJogador' || e.target.id === 'pagamentoMes' || e.target.id === 'pagamentoAno')) {
+        if (document.getElementById('pagamento').classList.contains('active')) {
+          await renderStatusPagamento();
         }
       }
     });
